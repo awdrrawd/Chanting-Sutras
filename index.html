@@ -24,6 +24,7 @@ label select,label input{width:180px;min-width:0;flex-shrink:0}
 #wrap,#toc,#toc button{touch-action:pan-y}#toc{user-select:none;margin:0;height:100%;max-height:100%;width:min(80vw,320px);border-width:0 1px 0 0}
 #toc[open]{animation:in .2s}@keyframes in{from{transform:translateX(-100%)}}
 #toc button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);padding:12px 16px}
+.pdf{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding:4px 16px}.pdf div{display:flex;align-items:center}.pdf a{color:inherit;padding:10px 0 10px 18px}.pdf a:first-of-type{margin-left:auto}
 #toc .sub{padding-left:32px}#toc .cur{color:var(--read);font-weight:700;box-shadow:inset 4px 0 var(--read)}
 #volBox{position:fixed;right:10px;top:calc(60px + env(safe-area-inset-top));background:var(--bg);border:1px solid var(--line);padding:0 16px;z-index:2}
 #dl{text-align:center;font-size:13px;opacity:.7;padding:2px}[hidden]{display:none!important}
@@ -49,7 +50,8 @@ label select,label input{width:180px;min-width:0;flex-shrink:0}
 <label>音調<input data-k="pitch" type="range" min="0.5" max="1.5" step="0.1"></label>
 <label>人聲音量<input data-k="vol" type="range" min="0" max="1" step="0.1"></label>
 <form method="dialog"><button>完成</button></form></div></dialog>
-<script src="sutra.js"></script>
+<script>const SID=(new URLSearchParams(location.search).get('s')||'dizang').replace(/[^\w-]/g,'');
+document.write(`<script src="sutras/${SID}/sutra.js"><\/script>`)</script>
 <script>
 const $=id=>document.getElementById(id),page=$('page'),KEY='sutra:'+SUTRA.title,all=s=>document.querySelectorAll(s);
 const U=[];SUTRA.blocks.forEach((b,bi)=>b.u.forEach(u=>U.push({b:bi,h:b.h,y:b.y,t:u[0],r:[null,u[1],u[2]],say:u[3],id:u[4],s:u[5],ks:u[6]})));
@@ -122,7 +124,7 @@ const badge=t=>{$('dl').textContent=t;$('dl').hidden=!t};
 const voiceNow=()=>{const v=S.voice;if(kReady&&(!v||v.startsWith('k:')))return v||KV[0][0];
  return v&&!v.startsWith('k:')?v:''};
 function make(u,v){const key=v+u.id;if(cache.has(key))return cache.get(key);
- const job=++jobNo,p=new Promise((ok,no)=>jobs.set(job,{ok,no}));cache.set(key,p);
+ const job=++jobNo,p=new Promise((ok,no)=>jobs.set(job,{ok,no}));cache.set(key,p);p.catch(()=>cache.delete(key));
  worker.postMessage({job,voice:v.slice(2),text:u.ks,n:(u.say.match(/[\u3400-\u9fff]/g)||[]).length});
  if(cache.size>12){const[k,old]=cache.entries().next().value;cache.delete(k);old.then(a=>{if(player.src!=a.url)URL.revokeObjectURL(a.url)}).catch(()=>{})}
  return p}
@@ -131,7 +133,7 @@ async function startKokoro(){const c=navigator.connection;
  const fail=()=>{kReady=false;worker.terminate();worker=null;jobs.forEach(j=>j.no());jobs.clear();cache.clear();badge('');voices()};
  worker=new Worker('worker.js',{type:'module'});worker.onerror=fail;
  worker.onmessage=({data:d})=>{if(d.fail)return fail();
-  if(d.progress!=null)return badge(tr('語音下載中 ')+d.progress+'%');
+  if(d.progress!=null)return badge(d.progress<100?tr('語音下載中 ')+d.progress+'%':tr('語音載入中…'));
   if(d.ready){kReady=true;badge('');return voices()}
   const j=jobs.get(d.job);jobs.delete(d.job);if(!j)return;d.error?j.no():j.ok({url:URL.createObjectURL(d.blob),times:d.times})};
  worker.postMessage({init:/Android|iPhone|iPad|Mobi/i.test(navigator.userAgent)?'q4f16':'fp32'});voices()}
@@ -148,12 +150,16 @@ function voices(){const male=/male(?!.*female)|yunj|yunx|yunyang|yun-?jhe|zhiwei
 
 /* 介面 */
 const nodes=[],walk=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
-while(walk.nextNode()){const n=walk.currentNode;if(n.parentNode.tagName!='SCRIPT')nodes.push([n,n.textContent])}
+while(walk.nextNode()){const n=walk.currentNode;if(n.parentNode.tagName!='SCRIPT'&&!['bPlay','where','dl'].includes(n.parentNode.id))nodes.push([n,n.textContent])}
 function apply(){const d=document.documentElement;d.dataset.theme=S.theme;d.lang=S.lang=='cn'?'zh-Hans':'zh-Hant';d.style.setProperty('--fs',S.fs+'px');
- nodes.forEach(([n,t])=>{if(n.parentNode.id!='bPlay')n.textContent=tr(t)});$('bPlay').textContent=tr(playing?'暫停':'開始誦讀');
+ nodes.forEach(([n,t])=>{n.textContent=tr(t)});$('bPlay').textContent=tr(playing?'暫停':'開始誦讀');
  all('[data-k]').forEach(x=>x.value=S[x.dataset.k]);voices();
  $('toc').replaceChildren(...U.map((u,i)=>{if(!u.h||(i&&U[i-1].b==u.b))return null;const b=document.createElement('button');b.textContent=name(u);
-  b.dataset.i=chapter(i);if(u.h==2)b.className='sub';b.onclick=()=>{$('toc').close();go(i)};return b}).filter(Boolean))}
+  b.dataset.i=chapter(i);if(u.h==2)b.className='sub';b.onclick=()=>{$('toc').close();go(i)};return b}).filter(Boolean),pdfLinks())}
+function pdfLinks(){const d=document.createElement('div');d.className='pdf';
+ [['原文版',''],['拼音版','-pinyin'],['注音版','-zhuyin']].forEach(([label,x])=>{const row=document.createElement('div');row.append(tr(label+' PDF'));
+  [['開啟',false],['下載',true]].forEach(([t,dl])=>{const a=document.createElement('a');a.textContent=tr(t);a.href=`pdf/${SID}${x}.pdf`;
+   if(dl)a.download=SUTRA.title+(x?'（'+label+'）':'')+'.pdf';else{a.target='_blank';a.rel='noopener'}row.append(a)});d.append(row)});return d}
 all('[data-k]').forEach(x=>x.onchange=()=>{const k=x.dataset.k;S[k]=x.value;apply();save();if(['lang','ruby','dir','fs'].includes(k))render(idx>=start&&idx<end?idx:start);if(playing)play()});
 $('bPlay').onclick=()=>playing?stop():play();
 $('bNext').onclick=()=>{if(end<U.length)go(end)};$('bPrev').onclick=()=>{if(start){render(start-1);go(start)}};

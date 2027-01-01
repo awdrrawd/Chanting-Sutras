@@ -18,10 +18,14 @@
 - 標點為程式重標，仍需校對。
 
 ## 換經文
-編輯 `sutra.txt`（`#` 大標、`##` 品名、行首 `|` 為獨立偈句），修改 `build.py` 的 `TITLE`，然後：
+每部經放在 `sutras/<名稱>/`，PDF（原文、拼音、注音）放在 `pdf/`。新增經文時建立資料夾，編輯 `sutra.txt`（第一行 `@經名`，`#` 大標、`##` 品名、行首 `|` 為獨立偈句），然後：
 
     pip install pypinyin opencc-python-reimplemented
-    python build.py
+    python build.py 名稱
+    pip install playwright pypdf && playwright install chromium
+    python make_pdf.py 名稱
+
+網址加上 `?s=名稱` 即可開啟該經文，預設為 `dizang`。
 
 ## 本機測試
 需透過網頁伺服器開啟：`python -m http.server`，再瀏覽 http://localhost:8000

@@ -1,10 +1,11 @@
-# 用法：python build.py （讀 sutra.txt，產生 sutra.js）
+# 用法：python build.py [經文資料夾名]（讀 sutras/<名>/sutra.txt，產生 sutra.js）
 # 需要：pip install pypinyin opencc-python-reimplemented
-import re, json, hashlib
+import re, json, hashlib, sys
 from pypinyin import pinyin, Style
 from pypinyin.style import convert
 from opencc import OpenCC
-TITLE='地藏菩薩本願經'
+DIR='sutras/'+(sys.argv[1] if len(sys.argv)>1 else 'dizang')+'/'
+TITLE=''
 # 佛典特殊讀音：詞 → (拼音, 給語音引擎唸的同音字)
 SPECIAL={'南無':('ná mó','拿摩'),'般若':('bō rě','波惹'),'阿耨多羅三藐三菩提':('ā nòu duō luó sān miǎo sān pú tí',None),
 '菩薩':('pú sà',None),'摩訶':('mó hē',None),'伽藍':('qié lán','茄藍'),'忉利':('dāo lì','刀利'),'閻浮':('yán fú',None),
@@ -27,9 +28,10 @@ def readings(s):
     say=''.join(say)
     return [s,py,zy,say,hashlib.md5(say.encode()).hexdigest()[:12],simp,t2s.convert(say)]
 blocks=[]
-for line in open('sutra.txt',encoding='utf8'):
+for line in open(DIR+'sutra.txt',encoding='utf8'):
     line=line.strip()
     if not line: continue
+    if line[0]=='@': TITLE=line[1:]; continue
     h=len(re.match('#*',line)[0]); y=int(line[0]=='|'); line=line.lstrip('#| ')
     units=[]
     for c in re.findall(r'[^。，；：？！]+[。，；：？！」』]*',line):
@@ -37,6 +39,6 @@ for line in open('sutra.txt',encoding='utf8'):
             i=c.rindex('、',8,24)+1; units.append(c[:i]); c=c[i:]
         units.append(c)
     blocks.append({'h':h,'y':y,'u':[readings(u) for u in units]})
-chars=set(open('index.html',encoding='utf8').read()+'男女聲語音下載中生成自動')
+chars=set(open('index.html',encoding='utf8').read()+'男女聲語音下載載入中生成自動開啟原版拼注音下載')
 ui={c:t2s.convert(c) for c in chars if t2s.convert(c)!=c}
-open('sutra.js','w',encoding='utf8').write('window.SUTRA='+json.dumps({'title':TITLE,'ui':ui,'blocks':blocks},ensure_ascii=False,separators=(',',':'))+';\n')
+open(DIR+'sutra.js','w',encoding='utf8').write('window.SUTRA='+json.dumps({'title':TITLE,'ui':ui,'blocks':blocks},ensure_ascii=False,separators=(',',':'))+';\n')
