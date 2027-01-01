@@ -1,0 +1,154 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>誦經</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#fff;--ink:#000;--line:#ccc;--read:#b3261e;--fs:28px;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#000;--ink:#e8e8e8;--line:#333;--read:#e8a33d;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#000;--ink:#e8e8e8;--line:#333;--read:#e8a33d;color-scheme:dark}
+*{box-sizing:border-box}html,body{height:100%;margin:0;overflow:hidden}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font-family:"Noto Serif TC","Songti TC",serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+nav{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 10px;border-block:1px solid var(--line)}
+button,select{font-size:16px;font-family:inherit;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:8px 14px}
+.ic{padding:8px;line-height:0}svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+#where{flex:1;min-width:0;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#wrap{flex:1;min-height:0;padding:16px;width:100%;max-width:960px;margin:auto}
+#page{height:100%;width:100%;overflow:hidden;font-size:var(--fs);line-height:2.1;display:flex;flex-direction:column}
+#page.v{writing-mode:vertical-rl}#page.mid{justify-content:safe center}
+p{margin:0;margin-block-end:.6em;flex-shrink:0}p.h,p.y,.short p{text-align:center}p.h{font-weight:700}p.y{margin-block-end:0}
+.u{cursor:pointer}.done,.on{color:var(--read)}.now{text-decoration:underline;text-underline-offset:.25em}
+ruby rt{font-size:.38em;line-height:1.1;user-select:none;opacity:.75}
+dialog{background:var(--bg);color:var(--ink);border:1px solid var(--line);padding:0}dialog::backdrop{background:#0008}
+#set{width:min(92vw,400px);max-height:85vh}#set>div{padding:8px 20px 20px;text-align:center}
+label{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:12px 0}
+label select,label input{width:180px;min-width:0;flex-shrink:0}
+#wrap,#toc,#toc button{touch-action:pan-y}#toc{user-select:none;margin:0;height:100%;max-height:100%;width:min(80vw,320px);border-width:0 1px 0 0}
+#toc[open]{animation:in .2s}@keyframes in{from{transform:translateX(-100%)}}
+#toc button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);padding:12px 16px}
+#toc .sub{padding-left:32px}#toc .cur{color:var(--read);font-weight:700;box-shadow:inset 4px 0 var(--read)}
+#volBox{position:fixed;right:10px;top:calc(60px + env(safe-area-inset-top));background:var(--bg);border:1px solid var(--line);padding:0 16px;z-index:2}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){#toc[open]{animation:none}}
+</style></head><body>
+<nav><button class="ic" id="bToc" aria-label="目錄"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><span id="where"></span>
+<button class="ic" id="bTheme" aria-label="主題"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" style="fill:currentColor"/></svg></button>
+<button class="ic" id="bVol" aria-label="音量"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg></button>
+<button class="ic" id="bSet" aria-label="設定"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></button></nav>
+<div id="volBox" hidden><label>人聲<input data-k="vol" type="range" min="0" max="1" step="0.1"></label></div>
+<div id="wrap"><div id="page"></div></div>
+<nav><button id="bPrev">上一頁</button><button id="bPlay">開始誦讀</button><button id="bNext">下一頁</button></nav>
+<dialog id="toc"></dialog>
+<dialog id="set"><div>
+<label>語音<select data-k="voice" id="voice"></select></label>
+<label>文字<select data-k="lang"><option value="tw">繁體</option><option value="cn">簡體</option></select></label>
+<label>標音<select data-k="ruby"><option value="0">無</option><option value="1">拼音</option><option value="2">注音</option></select></label>
+<label>排版<select data-k="dir"><option value="h">橫式</option><option value="v">直式</option></select></label>
+<label>主題<select data-k="theme"><option value="auto">自動</option><option value="light">白</option><option value="dark">黑</option></select></label>
+<label>字體大小<input data-k="fs" type="range" min="18" max="56"></label>
+<label>速度<input data-k="speed" type="range" min="0.6" max="1.6" step="0.1"></label>
+<label>音調<input data-k="pitch" type="range" min="0.5" max="1.5" step="0.1"></label>
+<label>人聲音量<input data-k="vol" type="range" min="0" max="1" step="0.1"></label>
+<form method="dialog"><button>完成</button></form></div></dialog>
+<script src="sutra.js"></script>
+<script>
+const $=id=>document.getElementById(id),page=$('page'),KEY='sutra:'+SUTRA.title,all=s=>document.querySelectorAll(s);
+const U=[];SUTRA.blocks.forEach((b,bi)=>b.u.forEach(u=>U.push({b:bi,h:b.h,y:b.y,t:u[0],r:[null,u[1],u[2]],say:u[3],id:u[4],s:u[5]})));
+const cnFirst=/^zh[-_](CN|SG|Hans)/i.test((navigator.languages||[]).find(l=>/^zh/i.test(l))||'');
+const S={voice:'',lang:cnFirst?'cn':'tw',ruby:'0',dir:'h',theme:'auto',fs:28,speed:1,pitch:1,vol:1,pos:0};
+try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)))}catch(e){}
+let idx=Math.max(0,Math.min(S.pos,U.length-1)),start=0,end=0,playing=false,gen=0,timers=[],spc=.28,primed,utter,lock,packs={};
+const player=new Audio(),synth=window.speechSynthesis;
+const save=()=>{S.pos=idx;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const tr=s=>S.lang=='cn'?[...s].map(c=>SUTRA.ui[c]||c).join(''):s;
+const text=u=>S.lang=='cn'?u.s:u.t,name=u=>text(u).replace(/。$/,'');
+
+/* 分頁：以章節為單位算好每頁起點 */
+function add(i){const u=U[i];let p=page.lastChild;
+ if(!p||p.dataset.b!=u.b){p=document.createElement('p');p.dataset.b=u.b;p.className=u.h?'h':u.y?'y':'';page.append(p)}
+ const e=document.createElement('span');e.className='u';e.dataset.i=i;
+ [...text(u)].forEach((c,j)=>{const han=/[\u3400-\u9fff]/.test(c),r=han&&+S.ruby,x=document.createElement(r?'ruby':'span');x.textContent=c;
+  if(han)x.className='c';if(r){const t=document.createElement('rt');t.textContent=u.r[S.ruby][j];x.append(t)}e.append(x)});
+ p.append(e);
+ if((page.scrollHeight>page.clientHeight+2||page.scrollWidth>page.clientWidth+2)&&page.textContent!==e.textContent){e.remove();if(!p.firstChild)p.remove();return false}return true}
+const chapterStart=i=>i==0||(U[i].h&&!U[i-1].h);
+const chapter=i=>{while(!chapterStart(i))i--;return i};
+let cache={};
+function pages(c){const k=[c,S.ruby,S.dir,S.fs,S.lang,page.clientWidth,page.clientHeight];if(cache[k])return cache[k];
+ const l=[];let i=c;do{page.textContent='';page.className=S.dir;l.push(i);const f=i;while(i<U.length&&!(i>f&&chapterStart(i))&&add(i))i++}while(i<U.length&&!chapterStart(i));
+ l.end=i;return cache[k]=l}
+function render(at){const c=chapter(at),l=pages(c);let n=l.length-1;while(l[n]>at)n--;
+ start=l[n];end=n+1<l.length?l[n+1]:l.end;page.textContent='';page.className=S.dir;for(let i=start;i<end;i++)add(i);
+ page.classList.add('mid');page.classList.toggle('short',page.textContent.length<60);
+ let h=c;while(U[h+1]?.h)h++;$('where').textContent=`${name(U[h])} (${n+1}/${l.length})`;
+ all('#toc button').forEach(b=>b.classList.toggle('cur',+b.dataset.i==c));paint()}
+const paint=()=>all('#page .u').forEach(e=>{e.classList.toggle('done',+e.dataset.i<idx);e.querySelectorAll('.on,.now').forEach(c=>c.classList.remove('on','now'))});
+
+/* 誦讀 */
+const later=(f,ms)=>{const t=setTimeout(f,ms);timers.push(t);return t};
+function halt(){gen++;timers.forEach(clearTimeout);timers=[];player.onended=player.onerror=player.onplaying=null;player.pause();synth?.cancel()}
+function step(){const my=gen;if(idx>=U.length){idx=0;return stop()}
+ if(idx<start||idx>=end)render(idx);paint();save();
+ const u=U[idx],cs=page.querySelectorAll(`[data-i="${idx}"] .c`),n=cs.length;let done=false,began=0;
+ const light=j=>{cs.forEach((c,k)=>{c.classList.toggle('on',k<=j);c.classList.toggle('now',k==j)})};
+ const next=()=>{if(done||my!=gen)return;done=true;light(n);
+  const rest=u.h||U[idx+1]?.h?600:U[idx+1]?.b!=u.b?300:0;idx++;later(step,rest)};
+ const at=p=>(u.say.slice(0,p).match(/[\u3400-\u9fff]/g)||[]).length;
+ if(packs[S.voice]){const url=`audio/${S.voice}/${u.id}`,fail=()=>{if(my==gen){stop();alert(tr('語音檔讀取失敗，請改選其他語音'))}};
+  fetch(url+'.json').then(r=>r.json()).then(t=>{if(my!=gen)return;let j=-1;
+   const tick=()=>{if(done||my!=gen)return;const c=player.currentTime;while(j<n-1&&c>=t[j+1])light(++j);
+    if(c>=t[n]+.12){player.pause();next()}else requestAnimationFrame(tick)};
+   player.src=url+'.mp3';player.defaultPlaybackRate=player.playbackRate=+S.speed;player.volume=+S.vol;
+   player.onplaying=()=>{player.onplaying=null;tick()};player.onended=next;player.onerror=fail;player.play().catch(fail)}).catch(fail)}
+ else if(synth){utter=new SpeechSynthesisUtterance(u.say);const v=synth.getVoices().find(v=>v.voiceURI==S.voice);if(v)utter.voice=v;
+  utter.lang=v?v.lang:'zh-TW';utter.rate=+S.speed;utter.pitch=+S.pitch;utter.volume=+S.vol;
+  let sw=[],exact=false;const ms=spc*1000/S.speed;
+  const sweep=(from,to)=>{sw.forEach(clearTimeout);sw=[];for(let j=from;j<to;j++)sw.push(later(()=>{if(!done)light(j)},(j-from)*ms))};
+  utter.onstart=()=>{began=performance.now();if(!exact)sweep(0,n)};
+  utter.onboundary=e=>{exact=true;const a=at(e.charIndex),b=at(e.charIndex+(e.charLength||1));sweep(a,Math.max(b,a+1))};
+  utter.onend=utter.onerror=()=>{const d=(performance.now()-began)/1000;if(began&&n>4)spc=Math.max(.12,Math.min(.5,.7*spc+.3*d*S.speed/n));next()};
+  synth.speak(utter);later(next,n*900/S.speed+5000)}
+ else{stop();alert(tr('此瀏覽器沒有語音功能'))}}
+function play(){halt();if(!primed){primed=true;player.src='data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA==';player.play().catch(()=>{})}playing=true;$('bPlay').textContent=tr('暫停');
+ navigator.wakeLock?.request('screen').then(l=>lock=l).catch(()=>{});step()}
+function stop(){halt();playing=false;$('bPlay').textContent=tr('繼續誦讀');lock?.release();save()}
+function go(i){const p=playing;halt();idx=i;render(i);save();if(p)play()}
+
+/* 語音清單：預錄語音包優先，其次為裝置內建 */
+function voices(){const male=/male(?!.*female)|yunj|yunx|yunyang|yun-?jhe|zhiwei|kangkang|li-mu|reed|eddy|rocko|grandpa/i,female=/female|hsiao|xiao|hanhan|yating|mei-?jia|ting-?ting|huihui|yaoyao|flo|sandy|shelley|grandma|google/i;
+ const sys=(synth?.getVoices()||[]).filter(v=>/^(zh|cmn)(?!.*HK)/i.test(v.lang)).sort((a,b)=>/TW/.test(b.lang)-/TW/.test(a.lang));
+ const g={女聲:[],男聲:[],語音:[]};
+ Object.keys(packs).sort().forEach(k=>g[k[0]=='f'?'女聲':'男聲'].push([k,'（預錄）']));
+ sys.forEach(v=>g[/female/i.test(v.name)?'女聲':male.test(v.name)?'男聲':female.test(v.name)?'女聲':'語音'].push([v.voiceURI,'']));
+ const list=Object.entries(g).flatMap(([n,a])=>a.map(([k,note],i)=>[k,tr(n+(i+1)+note)]));
+ $('voice').replaceChildren(...list.map(([k,l])=>new Option(l,k)));
+ if(!list.some(x=>x[0]==S.voice))S.voice=list[0]?.[0]||S.voice;$('voice').value=S.voice}
+
+/* 介面 */
+const nodes=[],walk=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+while(walk.nextNode()){const n=walk.currentNode;if(n.parentNode.tagName!='SCRIPT')nodes.push([n,n.textContent])}
+function apply(){const d=document.documentElement;d.dataset.theme=S.theme;d.lang=S.lang=='cn'?'zh-Hans':'zh-Hant';d.style.setProperty('--fs',S.fs+'px');
+ nodes.forEach(([n,t])=>{if(n.parentNode.id!='bPlay')n.textContent=tr(t)});$('bPlay').textContent=tr(playing?'暫停':'開始誦讀');
+ all('[data-k]').forEach(x=>x.value=S[x.dataset.k]);voices();
+ $('toc').replaceChildren(...U.map((u,i)=>{if(!u.h||(i&&U[i-1].b==u.b))return null;const b=document.createElement('button');b.textContent=name(u);
+  b.dataset.i=chapter(i);if(u.h==2)b.className='sub';b.onclick=()=>{$('toc').close();go(i)};return b}).filter(Boolean))}
+all('[data-k]').forEach(x=>x.onchange=()=>{const k=x.dataset.k;S[k]=x.value;apply();save();if(['lang','ruby','dir','fs'].includes(k))render(idx>=start&&idx<end?idx:start);if(playing)play()});
+$('bPlay').onclick=()=>playing?stop():play();
+$('bNext').onclick=()=>{if(end<U.length)go(end)};$('bPrev').onclick=()=>{if(start){render(start-1);go(start)}};
+page.onclick=e=>{const u=e.target.closest('.u');if(!u)return;const p=playing;halt();idx=+u.dataset.i;paint();save();if(p)play()};
+$('bToc').onclick=()=>{$('toc').showModal();$('toc').querySelector('.cur')?.scrollIntoView({block:'center'})};
+$('bSet').onclick=()=>$('set').showModal();
+let x0=null,y0,dragged=false;const toc=$('toc');
+addEventListener('pointerdown',e=>{dragged=false;if(toc.open||e.clientX<32){x0=e.clientX;y0=e.clientY}});
+addEventListener('pointermove',e=>{if(x0==null)return;const dx=e.clientX-x0;if(Math.abs(dx)<10||Math.abs(dx)<Math.abs(e.clientY-y0))return;dragged=true;
+ if(toc.open)toc.style.transform=`translateX(${Math.min(0,dx)}px)`;else if(dx>50){x0=null;$('bToc').click()}});
+const drop=e=>{if(x0!=null&&toc.open&&dragged&&e.clientX-x0<-70)toc.close();toc.style.transform='';x0=null};
+addEventListener('pointerup',drop);addEventListener('pointercancel',drop);
+addEventListener('click',e=>{if(dragged){e.stopPropagation();e.preventDefault();dragged=false}},true);
+all('dialog').forEach(d=>d.addEventListener('click',e=>{if(e.target==d)d.close()}));
+$('bTheme').onclick=()=>{S.theme={auto:'light',light:'dark',dark:'auto'}[S.theme];apply();render(start);save();$('where').textContent=tr('主題：'+{auto:'自動',light:'白',dark:'黑'}[S.theme])};
+$('bVol').onclick=()=>$('volBox').hidden=!$('volBox').hidden;
+addEventListener('pointerdown',e=>{if(!e.target.closest('#volBox,#bVol'))$('volBox').hidden=true});
+if(synth)synth.onvoiceschanged=voices;[300,1500].forEach(t=>setTimeout(voices,t));
+fetch('audio/voices.json').then(r=>r.ok?r.json():{}).then(j=>{packs=Object.fromEntries([].concat(j).map(k=>[k,1]));voices()}).catch(()=>{});
+let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{render(idx);if(playing)play()},300)});
+apply();render(idx);document.fonts.ready.then(()=>{cache={};render(idx)});
+</script></body></html>
