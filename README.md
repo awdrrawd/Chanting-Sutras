@@ -1,5 +1,7 @@
 # 地藏菩薩本願經 誦讀工具
 
+**線上使用：<https://awdrrawd.github.io/Chanting-Sutras/>**
+
 純靜態網頁，可直接用 GitHub Pages 部署。
 
 ## 語音與自動下載（使用前請知悉）
