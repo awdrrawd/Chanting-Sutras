@@ -86,6 +86,7 @@ function render(at){const c=chapter(at),l=pages(c);let n=l.length-1;while(l[n]>a
 const paint=()=>all('#page .u').forEach(e=>{e.classList.toggle('done',+e.dataset.i<idx);e.querySelectorAll('.on,.now').forEach(c=>c.classList.remove('on','now'))});
 
 /* 誦讀 */
+const LEAD=.1; // 誦讀文字染色提前(.1為0.1秒)
 const later=(f,ms)=>{const t=setTimeout(f,ms);timers.push(t);return t};
 function halt(){gen++;timers.forEach(clearTimeout);timers=[];player.onended=player.onerror=player.onplaying=null;player.pause();synth?.cancel()}
 function step(){const my=gen;if(idx>=U.length){idx=0;return stop()}
@@ -98,7 +99,7 @@ function step(){const my=gen;if(idx>=U.length){idx=0;return stop()}
  const vn=voiceNow();
  if(vn.startsWith('k:')){badge(tr('語音生成中…'));
   make(u,vn).then(a=>{if(my!=gen)return;badge('');let j=-1;const t=a.times;
-   const tick=()=>{if(done||my!=gen)return;const c=player.currentTime;while(j<n-1&&c>=t[j+1])light(++j);
+   const tick=()=>{if(done||my!=gen)return;const c=player.currentTime;while(j<n-1&&c+LEAD*S.speed>=t[j+1])light(++j);
     if(c>=t[n]+.15){player.pause();next()}else requestAnimationFrame(tick)};
    player.src=a.url;player.defaultPlaybackRate=player.playbackRate=+S.speed;player.volume=+S.vol;
    player.onplaying=()=>{player.onplaying=null;tick()};player.onended=next;player.play().catch(()=>{if(my==gen)stop()})})
@@ -107,7 +108,7 @@ function step(){const my=gen;if(idx>=U.length){idx=0;return stop()}
  else if(synth){utter=new SpeechSynthesisUtterance(u.say);const v=synth.getVoices().find(v=>v.voiceURI==vn);if(v)utter.voice=v;
   utter.lang=v?v.lang:'zh-TW';utter.rate=+S.speed;utter.pitch=+S.pitch;utter.volume=+S.vol;
   let sw=[],exact=false;const ms=spc*1000/S.speed;
-  const sweep=(from,to)=>{sw.forEach(clearTimeout);sw=[];for(let j=from;j<to;j++)sw.push(later(()=>{if(!done)light(j)},(j-from)*ms))};
+  const sweep=(from,to)=>{sw.forEach(clearTimeout);sw=[];for(let j=from;j<to;j++)sw.push(later(()=>{if(!done)light(j)},Math.max(0,(j-from)*ms-LEAD*1000)))};
   utter.onstart=()=>{began=performance.now();if(!exact)sweep(0,n)};
   utter.onboundary=e=>{exact=true;const a=at(e.charIndex),b=at(e.charIndex+(e.charLength||1));sweep(a,Math.max(b,a+1))};
   utter.onend=utter.onerror=()=>{const d=(performance.now()-began)/1000;if(began&&n>4)spc=Math.max(.12,Math.min(.5,.7*spc+.3*d*S.speed/n));next()};
