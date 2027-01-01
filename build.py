@@ -25,7 +25,7 @@ def readings(s):
     py=['zǐ' if p=='zi' else p for p in py]
     zy=[convert(p,Style.BOPOMOFO,False,default=p) if p else '' for p in py]
     say=''.join(say)
-    return [s,py,zy,say,hashlib.md5(say.encode()).hexdigest()[:12],simp]
+    return [s,py,zy,say,hashlib.md5(say.encode()).hexdigest()[:12],simp,t2s.convert(say)]
 blocks=[]
 for line in open('sutra.txt',encoding='utf8'):
     line=line.strip()
@@ -37,6 +37,6 @@ for line in open('sutra.txt',encoding='utf8'):
             i=c.rindex('、',8,24)+1; units.append(c[:i]); c=c[i:]
         units.append(c)
     blocks.append({'h':h,'y':y,'u':[readings(u) for u in units]})
-chars=set(open('index.html',encoding='utf8').read()+'男女聲語音預錄')
+chars=set(open('index.html',encoding='utf8').read()+'男女聲語音下載中生成自動')
 ui={c:t2s.convert(c) for c in chars if t2s.convert(c)!=c}
 open('sutra.js','w',encoding='utf8').write('window.SUTRA='+json.dumps({'title':TITLE,'ui':ui,'blocks':blocks},ensure_ascii=False,separators=(',',':'))+';\n')

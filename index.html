@@ -26,7 +26,7 @@ label select,label input{width:180px;min-width:0;flex-shrink:0}
 #toc button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);padding:12px 16px}
 #toc .sub{padding-left:32px}#toc .cur{color:var(--read);font-weight:700;box-shadow:inset 4px 0 var(--read)}
 #volBox{position:fixed;right:10px;top:calc(60px + env(safe-area-inset-top));background:var(--bg);border:1px solid var(--line);padding:0 16px;z-index:2}
-[hidden]{display:none!important}
+#dl{text-align:center;font-size:13px;opacity:.7;padding:2px}[hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){#toc[open]{animation:none}}
 </style></head><body>
 <nav><button class="ic" id="bToc" aria-label="目錄"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><span id="where"></span>
@@ -34,6 +34,7 @@ label select,label input{width:180px;min-width:0;flex-shrink:0}
 <button class="ic" id="bVol" aria-label="音量"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg></button>
 <button class="ic" id="bSet" aria-label="設定"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg></button></nav>
 <div id="volBox" hidden><label>人聲<input data-k="vol" type="range" min="0" max="1" step="0.1"></label></div>
+<div id="dl" hidden></div>
 <div id="wrap"><div id="page"></div></div>
 <nav><button id="bPrev">上一頁</button><button id="bPlay">開始誦讀</button><button id="bNext">下一頁</button></nav>
 <dialog id="toc"></dialog>
@@ -51,11 +52,11 @@ label select,label input{width:180px;min-width:0;flex-shrink:0}
 <script src="sutra.js"></script>
 <script>
 const $=id=>document.getElementById(id),page=$('page'),KEY='sutra:'+SUTRA.title,all=s=>document.querySelectorAll(s);
-const U=[];SUTRA.blocks.forEach((b,bi)=>b.u.forEach(u=>U.push({b:bi,h:b.h,y:b.y,t:u[0],r:[null,u[1],u[2]],say:u[3],id:u[4],s:u[5]})));
+const U=[];SUTRA.blocks.forEach((b,bi)=>b.u.forEach(u=>U.push({b:bi,h:b.h,y:b.y,t:u[0],r:[null,u[1],u[2]],say:u[3],id:u[4],s:u[5],ks:u[6]})));
 const cnFirst=/^zh[-_](CN|SG|Hans)/i.test((navigator.languages||[]).find(l=>/^zh/i.test(l))||'');
 const S={voice:'',lang:cnFirst?'cn':'tw',ruby:'0',dir:'h',theme:'auto',fs:28,speed:1,pitch:1,vol:1,pos:0};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)))}catch(e){}
-let idx=Math.max(0,Math.min(S.pos,U.length-1)),start=0,end=0,playing=false,gen=0,timers=[],spc=.28,primed,utter,lock,packs={};
+let idx=Math.max(0,Math.min(S.pos,U.length-1)),start=0,end=0,playing=false,gen=0,timers=[],spc=.28,primed,utter,lock,worker,kReady=false,jobNo=0;const jobs=new Map(),cache=new Map();
 const player=new Audio(),synth=window.speechSynthesis;
 const save=()=>{S.pos=idx;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const tr=s=>S.lang=='cn'?[...s].map(c=>SUTRA.ui[c]||c).join(''):s;
@@ -71,10 +72,10 @@ function add(i){const u=U[i];let p=page.lastChild;
  if((page.scrollHeight>page.clientHeight+2||page.scrollWidth>page.clientWidth+2)&&page.textContent!==e.textContent){e.remove();if(!p.firstChild)p.remove();return false}return true}
 const chapterStart=i=>i==0||(U[i].h&&!U[i-1].h);
 const chapter=i=>{while(!chapterStart(i))i--;return i};
-let cache={};
-function pages(c){const k=[c,S.ruby,S.dir,S.fs,S.lang,page.clientWidth,page.clientHeight];if(cache[k])return cache[k];
+let pageCache={};
+function pages(c){const k=[c,S.ruby,S.dir,S.fs,S.lang,page.clientWidth,page.clientHeight];if(pageCache[k])return pageCache[k];
  const l=[];let i=c;do{page.textContent='';page.className=S.dir;l.push(i);const f=i;while(i<U.length&&!(i>f&&chapterStart(i))&&add(i))i++}while(i<U.length&&!chapterStart(i));
- l.end=i;return cache[k]=l}
+ l.end=i;return pageCache[k]=l}
 function render(at){const c=chapter(at),l=pages(c);let n=l.length-1;while(l[n]>at)n--;
  start=l[n];end=n+1<l.length?l[n+1]:l.end;page.textContent='';page.className=S.dir;for(let i=start;i<end;i++)add(i);
  page.classList.add('mid');page.classList.toggle('short',page.textContent.length<60);
@@ -92,13 +93,16 @@ function step(){const my=gen;if(idx>=U.length){idx=0;return stop()}
  const next=()=>{if(done||my!=gen)return;done=true;light(n);
   const rest=u.h||U[idx+1]?.h?600:U[idx+1]?.b!=u.b?300:0;idx++;later(step,rest)};
  const at=p=>(u.say.slice(0,p).match(/[\u3400-\u9fff]/g)||[]).length;
- if(packs[S.voice]){const url=`audio/${S.voice}/${u.id}`,fail=()=>{if(my==gen){stop();alert(tr('語音檔讀取失敗，請改選其他語音'))}};
-  fetch(url+'.json').then(r=>r.json()).then(t=>{if(my!=gen)return;let j=-1;
+ const vn=voiceNow();
+ if(vn.startsWith('k:')){badge(tr('語音生成中…'));
+  make(u,vn).then(a=>{if(my!=gen)return;badge('');let j=-1;const t=a.times;
    const tick=()=>{if(done||my!=gen)return;const c=player.currentTime;while(j<n-1&&c>=t[j+1])light(++j);
-    if(c>=t[n]+.12){player.pause();next()}else requestAnimationFrame(tick)};
-   player.src=url+'.mp3';player.defaultPlaybackRate=player.playbackRate=+S.speed;player.volume=+S.vol;
-   player.onplaying=()=>{player.onplaying=null;tick()};player.onended=next;player.onerror=fail;player.play().catch(fail)}).catch(fail)}
- else if(synth){utter=new SpeechSynthesisUtterance(u.say);const v=synth.getVoices().find(v=>v.voiceURI==S.voice);if(v)utter.voice=v;
+    if(c>=t[n]+.15){player.pause();next()}else requestAnimationFrame(tick)};
+   player.src=a.url;player.defaultPlaybackRate=player.playbackRate=+S.speed;player.volume=+S.vol;
+   player.onplaying=()=>{player.onplaying=null;tick()};player.onended=next;player.play().catch(()=>{if(my==gen)stop()})})
+  .catch(()=>{if(my==gen){kReady=false;badge('');voices();step()}});
+  for(let k=1;k<3;k++)if(U[idx+k])make(U[idx+k],vn).catch(()=>{})}
+ else if(synth){utter=new SpeechSynthesisUtterance(u.say);const v=synth.getVoices().find(v=>v.voiceURI==vn);if(v)utter.voice=v;
   utter.lang=v?v.lang:'zh-TW';utter.rate=+S.speed;utter.pitch=+S.pitch;utter.volume=+S.vol;
   let sw=[],exact=false;const ms=spc*1000/S.speed;
   const sweep=(from,to)=>{sw.forEach(clearTimeout);sw=[];for(let j=from;j<to;j++)sw.push(later(()=>{if(!done)light(j)},(j-from)*ms))};
@@ -112,15 +116,35 @@ function play(){halt();if(!primed){primed=true;player.src='data:audio/wav;base64
 function stop(){halt();playing=false;$('bPlay').textContent=tr('繼續誦讀');lock?.release();save()}
 function go(i){const p=playing;halt();idx=i;render(i);save();if(p)play()}
 
+/* 本機生成語音（Kokoro）：有 WebGPU 才在背景下載 */
+const KV=[['k:zf_001','女聲'],['k:zf_002','女聲'],['k:zm_009','男聲'],['k:zm_010','男聲']];
+const badge=t=>{$('dl').textContent=t;$('dl').hidden=!t};
+const voiceNow=()=>{const v=S.voice;if(kReady&&(!v||v.startsWith('k:')))return v||KV[0][0];
+ return v&&!v.startsWith('k:')?v:''};
+function make(u,v){const key=v+u.id;if(cache.has(key))return cache.get(key);
+ const job=++jobNo,p=new Promise((ok,no)=>jobs.set(job,{ok,no}));cache.set(key,p);
+ worker.postMessage({job,voice:v.slice(2),text:u.ks,n:(u.say.match(/[\u3400-\u9fff]/g)||[]).length});
+ if(cache.size>12){const[k,old]=cache.entries().next().value;cache.delete(k);old.then(a=>{if(player.src!=a.url)URL.revokeObjectURL(a.url)}).catch(()=>{})}
+ return p}
+async function startKokoro(){const c=navigator.connection;
+ if(location.protocol=='file:'||c&&(c.saveData||c.type=='cellular')||!await navigator.gpu?.requestAdapter())return;
+ const fail=()=>{kReady=false;worker.terminate();worker=null;jobs.forEach(j=>j.no());jobs.clear();cache.clear();badge('');voices()};
+ worker=new Worker('worker.js',{type:'module'});worker.onerror=fail;
+ worker.onmessage=({data:d})=>{if(d.fail)return fail();
+  if(d.progress!=null)return badge(tr('語音下載中 ')+d.progress+'%');
+  if(d.ready){kReady=true;badge('');return voices()}
+  const j=jobs.get(d.job);jobs.delete(d.job);if(!j)return;d.error?j.no():j.ok({url:URL.createObjectURL(d.blob),times:d.times})};
+ worker.postMessage({init:/Android|iPhone|iPad|Mobi/i.test(navigator.userAgent)?'q4f16':'fp32'});voices()}
+
 /* 語音清單：預錄語音包優先，其次為裝置內建 */
 function voices(){const male=/male(?!.*female)|yunj|yunx|yunyang|yun-?jhe|zhiwei|kangkang|li-mu|reed|eddy|rocko|grandpa/i,female=/female|hsiao|xiao|hanhan|yating|mei-?jia|ting-?ting|huihui|yaoyao|flo|sandy|shelley|grandma|google/i;
  const sys=(synth?.getVoices()||[]).filter(v=>/^(zh|cmn)(?!.*HK)/i.test(v.lang)).sort((a,b)=>/TW/.test(b.lang)-/TW/.test(a.lang));
  const g={女聲:[],男聲:[],語音:[]};
- Object.keys(packs).sort().forEach(k=>g[k[0]=='f'?'女聲':'男聲'].push([k,'（預錄）']));
+ if(worker)KV.forEach(([k,n])=>g[n].push([k,kReady?'':'（下載中）']));
  sys.forEach(v=>g[/female/i.test(v.name)?'女聲':male.test(v.name)?'男聲':female.test(v.name)?'女聲':'語音'].push([v.voiceURI,'']));
- const list=Object.entries(g).flatMap(([n,a])=>a.map(([k,note],i)=>[k,tr(n+(i+1)+note)]));
+ const list=[['',tr('自動')],...Object.entries(g).flatMap(([n,a])=>a.map(([k,note],i)=>[k,tr(n+(i+1)+note)]))];
  $('voice').replaceChildren(...list.map(([k,l])=>new Option(l,k)));
- if(!list.some(x=>x[0]==S.voice))S.voice=list[0]?.[0]||S.voice;$('voice').value=S.voice}
+ $('voice').value=list.some(x=>x[0]==S.voice)?S.voice:''}
 
 /* 介面 */
 const nodes=[],walk=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
@@ -148,7 +172,7 @@ $('bTheme').onclick=()=>{S.theme={auto:'light',light:'dark',dark:'auto'}[S.theme
 $('bVol').onclick=()=>$('volBox').hidden=!$('volBox').hidden;
 addEventListener('pointerdown',e=>{if(!e.target.closest('#volBox,#bVol'))$('volBox').hidden=true});
 if(synth)synth.onvoiceschanged=voices;[300,1500].forEach(t=>setTimeout(voices,t));
-fetch('audio/voices.json').then(r=>r.ok?r.json():{}).then(j=>{packs=Object.fromEntries([].concat(j).map(k=>[k,1]));voices()}).catch(()=>{});
+startKokoro();
 let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{render(idx);if(playing)play()},300)});
-apply();render(idx);document.fonts.ready.then(()=>{cache={};render(idx)});
+apply();render(idx);document.fonts.ready.then(()=>{pageCache={};render(idx)});
 </script></body></html>
